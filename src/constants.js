@@ -16,10 +16,10 @@ export const STORAGE_KEYS = Object.freeze({
 });
 
 export const TIMER_DURATIONS = {
-  GENERATE_IDEAS: 5 * 60 * 1000,
-  GENERATE_IDEAS_MIN: 4 * 60 * 1000,
-  PICK_FAVORITES: 2 * 60 * 1000,
-  GENERATE_IMAGES: 5 * 60 * 1000,
+  GENERATE_IDEAS: 20 * 1000,                // 20 seconds
+  GENERATE_IDEAS_MIN: 20 * 1000,            // 20 seconds
+  PICK_FAVORITES: 20 * 1000,                // 20 seconds
+  GENERATE_IMAGES: 20 * 1000,               // 20 seconds
 };
 
 export const QUALTRICS_URL = (participantId) => `https://migroup.qualtrics.com/jfe/form/SV_0BTV7dkGkxZw8HI?participant-id=${participantId}`;

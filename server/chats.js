@@ -57,110 +57,41 @@ router.get('/users/:participantId/tasks/:taskIndex/chats/messages', async (req, 
 
 router.post('/users/:participantId/tasks/:taskIndex/chats/messages', async (req, res) => {
   try {
-    const { message } = req.body;
+    const { message, topic } = req.body;
     const { participantId, taskIndex } = req.params;
 
-    const userDir = path.join(USER_DATA_DIR, participantId);
-    const taskFilePath = path.join(userDir, FILENAMES.TASKS);
-    const chatHistoryFilePath = path.join(userDir, FILENAMES.CHAT_HISTORY);
+    // Use simpler Chat Completion API instead of Assistants
+    const systemPrompt = `You are a helpful assistant that generates funny and creative meme captions. 
+The user will describe a meme idea or scenario, and you should provide 1-3 funny caption suggestions.
+Topic context: ${topic || 'general'}
+Keep responses concise and funny.`;
 
-
-    const taskData = { tasks: [ ] };
-
-    try {
-      const fileContent = JSON.parse(await fs.readFile(taskFilePath));
-      Object.assign(taskData, fileContent || { })
-    } catch (err) {
-      if (!err.code || err.code !== 'ENOENT') {
-        throw err;
-      }
-    }
-
-    const task = taskData.tasks[taskIndex];
-    const image = task.image;
-    const imageId = IMAGES[image.id].openAIId;
-
-    const chat = { };
-    try {
-      const fileContent = JSON.parse(await fs.readFile(chatHistoryFilePath));
-      Object.assign(chat, fileContent || { })
-    } catch (err) {
-      if (!err.code || err.code !== 'ENOENT') {
-        throw err;
-      }
-    }
-
-    if (!chat[taskIndex]) {
-      chat[taskIndex] = { history: [ ] };
-    }
-
-    if (!chat[taskIndex].thread || !chat[taskIndex].thread.id) {
-      chat[taskIndex].thread = await req.openai.beta.threads.create();
-    }
-
-    const payload = {
-      role: 'user',
-      content: [
+    const response = await req.openai.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [
         {
-          type: 'image_file',
-          image_file: {
-            file_id: imageId,
-          }
+          role: 'system',
+          content: systemPrompt
         },
         {
-          type: 'text',
-          text: message
-        },
-      ]
-    };
-    console.info(payload);
-    await req.openai.beta.threads.messages.create(chat[taskIndex].thread.id, payload);
-
-    let responseText = '';
-
-    req.openai.beta.threads.runs.stream(chat[taskIndex].thread.id, {
-      assistant_id: OPEN_AI.CHAT_ASSISTANT,
-    })
-      .on('textDelta', (textDelta) => {
-        process.stdout.write(textDelta.value)
-
-        responseText += textDelta.value;
-      })
-      .on('end', async () => {
-        if (!res.headersSent) {
-          req.logger.info(`OpenAI Response: ${responseText}`);
-
-          chat[taskIndex].history.push({
-            message,
-            response: responseText,
-            timestamp: new Date().toISOString(),
-            threadId: chat[taskIndex].thread.id,
-          });
-
-          await fs.writeFile(chatHistoryFilePath, JSON.stringify(chat));
-
-          res.json({ response: responseText, threadId: chat[taskIndex].thread.id });
+          role: 'user',
+          content: message
         }
-      })
-      .on('error', (err) => {
-        if (!res.headersSent) {
-          req.logger.error(err);
-          res.status(500).json({
-            error: 'Failed to process request'
-          });
-        }
-      });
+      ],
+      temperature: 1,
+      max_tokens: 500
+    });
+
+    const responseText = response.choices[0].message.content;
+    
+    req.logger.info(`OpenAI Response: ${responseText}`);
+    res.json({ response: responseText });
 
   } catch (err) {
-    if (!res.headersSent) {
-      req.logger.error(err);
-      res.status(500).json({
-        error: 'Failed to process request'
-      });
-    }
+    req.logger.error('Error in chat endpoint:', err);
+    res.status(500).json({ error: 'Failed to process request', details: err.message });
   }
 });
-
 
 /**
  * Clear the chat history. In actuality the history is not fully cleared
@@ -209,73 +140,42 @@ router.delete('/users/:participantId/tasks/:taskIndex/chats/messages', async (re
 });
 
 
-// New OpenAI endpoint for a different assistant
+// Parse meme ideas from text into JSON format
 router.post('/users/:participantId/tasks/:taskIndex/chats/json', async (req, res) => {
   try {
     const { message } = req.body;
-    const { participantId, taskIndex } = req.params;
 
-    const userDir = path.join(USER_DATA_DIR, participantId);
-    const ideaFilePath = path.join(userDir, FILENAMES.IDEAS);
+    const systemPrompt = `You are a JSON formatter. Convert the meme ideas or captions provided by the user into valid JSON format.
+Return ONLY a valid JSON object with this structure: {"memes": [{"text": "caption"}]}
+Extract individual meme captions and create one entry for each.
+Example input: "When you finally understand the meme, Me waiting for results"
+Example output: {"memes": [{"text": "When you finally understand the meme"}, {"text": "Me waiting for results"}]}
+If no valid meme ideas found, return {"memes": []}`;
 
-    // Try to open idea file. If the file does not exists, fall back to default
-    const ideas = { };
-    try {
-      const fileContent = JSON.parse(await fs.readFile(ideaFilePath));
-      Object.assign(ideas, fileContent || { })
-    } catch (err) {
-      if (!err.code || err.code !== 'ENOENT') {
-        throw err;
-      }
-    }
-
-    if (!ideas[taskIndex]) {
-      ideas[taskIndex] = { ideas: [ ] };
-    }
-
-    const ideasForTask = ideas[taskIndex];
-
-    // Start a new thread if necessary
-    if (!ideasForTask.thread || !ideasForTask.thread.id) {
-      ideasForTask.thread = await req.openai.beta.threads.create();
-    }
-
-    await req.openai.beta.threads.messages.create(ideasForTask.thread.id, {
-      role: 'user',
-      content: message,
+    const response = await req.openai.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [
+        {
+          role: 'system',
+          content: systemPrompt
+        },
+        {
+          role: 'user',
+          content: message
+        }
+      ],
+      temperature: 1,
+      max_tokens: 500
     });
 
-    const run = req.openai.beta.threads.runs.stream(ideasForTask.thread.id, {
-      assistant_id: OPEN_AI.AUXILIARY_ASSISTANT,
-    });
-
-    let responseText = '';
-
-    run
-      .on('textDelta', (textDelta) => responseText += textDelta.value)
-      .on('end', async () => {
-        if (!res.headersSent) {
-          req.logger.info(`OpenAI New Assistant Response: ${responseText}`);
-
-          // ideasForTask.ideas.push(responseText);
-
-          // await fs.writeFile(ideaFilePath, JSON.stringify(ideas));
-
-          res.json({ response: responseText });
-        }
-      })
-      .on('error', (err) => {
-        if (!res.headersSent) {
-          req.logger.error(err);
-          res.status(500).json({ error: 'Failed to process request' });
-        }
-      });
+    const responseText = response.choices[0].message.content;
+    
+    req.logger.info(`JSON Parser Response: ${responseText}`);
+    res.json({ response: responseText });
 
   } catch (err) {
-    if (!res.headersSent) {
-      req.logger.error(err);
-      res.status(500).json({ error: 'Failed to process request' });
-    }
+    req.logger.error('Error in JSON parsing endpoint:', err);
+    res.status(500).json({ error: 'Failed to parse ideas', details: err.message });
   }
 });
 

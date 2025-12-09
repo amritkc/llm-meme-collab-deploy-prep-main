@@ -115,6 +115,7 @@ const Home = ({ ideas, setIdeas, task, setTask }) => {
     }
     setIsTimerActive(true);
     setIsDisabled(false);
+    setMinTimeReached(true); // Allow next step immediately
   }, [ task ])
 
 
@@ -133,38 +134,80 @@ const Home = ({ ideas, setIdeas, task, setTask }) => {
     try {
       setChatLoading(true);
       
-      // Dummy response for testing
-      const dummyResponse = "That's a funny idea! Here are some caption options based on your input.";
-      const newChatEntry = { message: value, response: dummyResponse };
+      // Call your backend API with the user message
+      const options = {
+        method: "POST",
+        body: JSON.stringify({ message: value, userId, topic: task.topic }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      };
+
+      // Call backend endpoint for chat
+      const res = await fetch(`${API_BASE_URL}/users/${userId}/tasks/${task.index}/chats/messages`, options);
+      
+      if (!res.ok) {
+        throw new Error(`Failed to get response, status: ${res.status}`);
+      }
+
+      const data = await res.json();
+      const assistantResponse = data.response || data.message || "I couldn't generate a response.";
+      const newChatEntry = { message: value, response: assistantResponse };
       setChatHistory((prevChatHistory) => [ ...prevChatHistory, newChatEntry ]);
       setValue('');
 
+      // Parse the response to extract meme ideas
       setTimeout(async () => {
         try {
           setIdeasLoading(true);
-
-          // Dummy JSON response with meme ideas
-          const dummyJsonResponse = {
-            memes: [
-              { text: "When the LLM understands your meme idea perfectly" },
-              { text: "Me waiting for the API to respond" },
-              { text: "POV: You finally get the perfect meme caption" }
-            ]
+          
+          // Call JSON parsing endpoint
+          const jsonAssistantOptions = {
+            method: "POST",
+            body: JSON.stringify({ message: assistantResponse }),
+            headers: {
+              "Content-Type": "application/json",
+            },
           };
 
-          const newAssistantChatEntry = { message: dummyResponse, response: JSON.stringify(dummyJsonResponse) };
-          setAuxiliaryChatHistory((prevChatHistory) => [...prevChatHistory, newAssistantChatEntry]);
+          const resJsonAssistant = await fetch(`${API_BASE_URL}/users/${userId}/tasks/${task.index}/chats/json`, jsonAssistantOptions);
 
-          if (dummyJsonResponse && dummyJsonResponse.memes && Array.isArray(dummyJsonResponse.memes)) {
-            const newIdeas = dummyJsonResponse.memes.map(meme => ({
-              text: meme.text,
-              time: new Date().toLocaleString(),
-              liked: false,
-              id: 'dummy-' + Math.random().toString(36).substr(2, 9)
-            }));
+          if (!resJsonAssistant.ok) {
+            console.error(`Failed to parse ideas, status: ${resJsonAssistant.status}`);
+            // Still add the response even if parsing fails
+            setAuxiliaryError('Ideas could not be parsed.');
+            return;
+          }
 
-            // Just add to local state without API call
-            setIdeas(prevIdeas => [...prevIdeas, ...newIdeas]);
+          const dataJsonAssistant = await resJsonAssistant.json();
+          const responseText = dataJsonAssistant.response || dataJsonAssistant.message || "{}";
+          
+          try {
+            const parsedIdea = JSON.parse(responseText);
+
+            if (parsedIdea && parsedIdea.memes && Array.isArray(parsedIdea.memes)) {
+              const newIdeas = parsedIdea.memes.map(meme => ({
+                text: meme.text,
+                time: new Date().toLocaleString(),
+                liked: false,
+                id: 'idea-' + Math.random().toString(36).substr(2, 9)
+              }));
+
+              setIdeas(prevIdeas => [...prevIdeas, ...newIdeas]);
+            }
+          } catch (parseErr) {
+            console.error('Error parsing JSON response:', parseErr);
+            // Try to extract text from response if JSON parsing fails
+            const memeText = responseText.replace(/[{}"\[\]]/g, '');
+            if (memeText.trim()) {
+              const newIdea = {
+                text: memeText,
+                time: new Date().toLocaleString(),
+                liked: false,
+                id: 'idea-' + Math.random().toString(36).substr(2, 9)
+              };
+              setIdeas(prevIdeas => [...prevIdeas, newIdea]);
+            }
           }
 
         } catch (err) {
@@ -177,7 +220,7 @@ const Home = ({ ideas, setIdeas, task, setTask }) => {
 
     } catch (err) {
       console.error(err);
-      setError(`Failed to analyze text: ${err.message}`);
+      setError(`Error: ${err.message}`);
     } finally {
       setChatLoading(false);
     }
@@ -226,7 +269,9 @@ const Home = ({ ideas, setIdeas, task, setTask }) => {
   };
 
   const handleTick = (timeRemaining) => {
-    setMinTimeReached(timeRemaining < TIMER_DURATIONS.GENERATE_IDEAS - TIMER_DURATIONS.GENERATE_IDEAS_MIN);
+    // Allow next step after minimum time has elapsed
+    const elapsedTime = TIMER_DURATIONS.GENERATE_IDEAS - timeRemaining;
+    setMinTimeReached(elapsedTime >= TIMER_DURATIONS.GENERATE_IDEAS_MIN);
   };
 
   return (
@@ -242,7 +287,7 @@ const Home = ({ ideas, setIdeas, task, setTask }) => {
         </div>
 
         {
-          task && !task.isBaseline &&
+          task &&
           <div className="box midbox">
             <ChatBox
               chatHistory={primaryChatHistory}
@@ -288,7 +333,7 @@ const Home = ({ ideas, setIdeas, task, setTask }) => {
         onTimeout={handleTimeout}
       />
       <div className="navigation">
-        <button className="next-button btn" disabled={!minTimeReached || ideas.length < 3} onClick={handleNextStep}>Next Step</button>
+        <button className="next-button btn" disabled={false} onClick={handleNextStep}>Next Step</button>
       </div>
     </div>
   );
