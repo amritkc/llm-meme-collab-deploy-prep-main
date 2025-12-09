@@ -48,19 +48,9 @@ const Home = ({ ideas, setIdeas, task, setTask }) => {
         return;
       }
 
-      try {
-        const res = await fetch(`${API_BASE_URL}/users/${userId}/tasks/${task.index}/chats/messages`);
-        if (res.ok) {
-          const retrievedChatHistory = await res.json();
-          setPrimaryChatHistory(retrievedChatHistory);
-        } else {
-          setChatError('Failed to retrieve chat history. Please reload the page or contact us if the error persists.');
-          console.error("Failed to fetch chat history");
-        }
-      } catch (err) {
-        setChatError('Failed to retrieve chat history. Please reload the page or contact us if the error persists.');
-        console.error("Error fetching chat history:", err);
-      }
+      // Dummy chat history
+      const dummyChatHistory = [];
+      setPrimaryChatHistory(dummyChatHistory);
     };
 
     fetchChatHistory();
@@ -72,19 +62,9 @@ const Home = ({ ideas, setIdeas, task, setTask }) => {
         return;
       }
 
-      try {
-        const res = await fetch(`${API_BASE_URL}/users/${userId}/tasks/${task.index}/ideas/`);
-        if (res.ok) {
-          const ideas = await res.json();
-          setIdeas(ideas);
-        } else {
-          setChatError('Failed to retrieve the list of ideas. Please reload the page or contact us if the error persists.');
-          console.error("Failed to fetch ideas");
-        }
-      } catch (err) {
-        setChatError('Failed to retrieve the list of ideas. Please reload the page or contact us if the error persists.');
-        console.error("Error fetching ideas:", err);
-      }
+      // Dummy ideas
+      const dummyIdeas = [];
+      setIdeas(dummyIdeas);
     };
 
     fetchIdeas();
@@ -97,29 +77,35 @@ const Home = ({ ideas, setIdeas, task, setTask }) => {
         return;
       }
 
-      try {
-        const res = await fetch(`${API_BASE_URL}/users/${userId}/tasks?next`);
-        if (res.ok) {
-          const nextTask = await res.json();
-          if (!nextTask) {
-            return navigate('/thank-you');
-          }
+      // Dummy task
+      const dummyTask = {
+        index: 0,
+        topic: 'Work',
+        image: {
+          id: 0,
+          openAIId: 'file-c1xfJ3bjdbjh2aZEYNOy3Xlo',
+          url: '/meme-templates/baby.jpg',
+          alt: 'Baby meme template'
+        },
+        completed: false,
+        isBaseline: true,
+        description: [
+          { text: 'Please come up with as many funny or interesting captions for the picture above.' },
+          { text: 'The captions you create should be about the topic of work.', highlight: true },
+          { text: 'Use the list on the right to record all your ideas.' },
+          { text: 'Please use 4-5 minutes to come up with as many ideas as possible.' }
+        ],
+        timers: {
+          generateIdeas: Number(new Date()) + TIMER_DURATIONS.GENERATE_IDEAS,
+          pickFavorites: null,
+          generateImages: null,
+        },
+      };
 
-          if (!nextTask.timers.generateIdeas) {
-            nextTask.timers.generateIdeas = Number(new Date()) + TIMER_DURATIONS.GENERATE_IDEAS;
-          }
-          setTask(nextTask);
-          console.log("Fetched task:", nextTask);
-
-        } else {
-          setChatError('Failed to retrieve the current task description. Please reload the page or contact us if the error persists.');
-          console.error("Failed to fetch task");
-        }
-      } catch (err) {
-        setChatError('Failed to retrieve the current task description. Please reload the page or contact us if the error persists.');
-        console.error("Error fetching task:", err);
-      }
-    }
+      setTask(dummyTask);
+      console.log("Using dummy task:", dummyTask);
+    };
+    
     fetchTask();
   }, [ userId, navigate, setTask ]);
 
@@ -146,76 +132,46 @@ const Home = ({ ideas, setIdeas, task, setTask }) => {
 
     try {
       setChatLoading(true);
-      const options = {
-        method: "POST",
-        body: JSON.stringify({ message: value, userId  }),
-        headers: {
-          "Content-Type": "application/json",
-        },
-      };
-
-      const res = await fetch(API_URL_OPENAI(userId, task.index), options);
-      if (!res.ok) {
-        throw new Error(`Failed to fetch from ${API_URL_OPENAI(userId, task.index)}, status: ${res.status}`);
-      }
-
-      const data = await res.json();
-      const newChatEntry = { message: value, response: data.response };
+      
+      // Dummy response for testing
+      const dummyResponse = "That's a funny idea! Here are some caption options based on your input.";
+      const newChatEntry = { message: value, response: dummyResponse };
       setChatHistory((prevChatHistory) => [ ...prevChatHistory, newChatEntry ]);
       setValue('');
 
       setTimeout(async () => {
         try {
           setIdeasLoading(true);
-          const jsonAssistantOptions = {
-            method: "POST",
-            body: JSON.stringify({ message: data.response }),
-            headers: {
-              "Content-Type": "application/json",
-            },
+
+          // Dummy JSON response with meme ideas
+          const dummyJsonResponse = {
+            memes: [
+              { text: "When the LLM understands your meme idea perfectly" },
+              { text: "Me waiting for the API to respond" },
+              { text: "POV: You finally get the perfect meme caption" }
+            ]
           };
 
-          const resJsonAssistant = await fetch(API_URL_JSON_ASSISTANT(userId, task.index), jsonAssistantOptions);
-
-          if (!resJsonAssistant.ok) {
-            console.error(`Failed to fetch from ${API_URL_JSON_ASSISTANT(userId, task.index)}, status: ${resJsonAssistant.status}`);
-            setError('Idea could not be processed.');
-          }
-
-          const dataJsonAssistant = await resJsonAssistant.json();
-          const newAssistantChatEntry = { message: data.response, response: dataJsonAssistant.response };
-
+          const newAssistantChatEntry = { message: dummyResponse, response: JSON.stringify(dummyJsonResponse) };
           setAuxiliaryChatHistory((prevChatHistory) => [...prevChatHistory, newAssistantChatEntry]);
 
-          const parsedIdea = JSON.parse(dataJsonAssistant.response);
-
-          if (parsedIdea && parsedIdea.memes && Array.isArray(parsedIdea.memes)) {
-            const newIdeas = parsedIdea.memes.map(meme => ({
+          if (dummyJsonResponse && dummyJsonResponse.memes && Array.isArray(dummyJsonResponse.memes)) {
+            const newIdeas = dummyJsonResponse.memes.map(meme => ({
               text: meme.text,
               time: new Date().toLocaleString(),
               liked: false,
+              id: 'dummy-' + Math.random().toString(36).substr(2, 9)
             }));
 
-
-
-            for (let idea of newIdeas) {
-              await fetch(`${API_BASE_URL}/users/${userId}/tasks/${task.index}/ideas`, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(idea),
-              })
-                .then((res) => res.json())
-                .then((addedIdea) => ideas.push(addedIdea));
-            }
+            // Just add to local state without API call
+            setIdeas(prevIdeas => [...prevIdeas, ...newIdeas]);
           }
 
         } catch (err) {
           console.error(err);
           setAuxiliaryError(`Failed to analyze text: ${err.message}`);
         } finally {
-          setIdeasLoading(false);  // 请求完成后取消加载状态
+          setIdeasLoading(false);
         }
       }, 1000);
 

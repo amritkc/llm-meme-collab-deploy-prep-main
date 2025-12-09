@@ -18,16 +18,8 @@ const SortedIdeaListComponent = ({ ideas, setIdeas, setTask }) => {
 
   const handleCheckboxChange = async (idea) => {
     try {
-
-      const res = await fetch(`${API_BASE_URL}/users/${userId}/tasks/${task.index}/ideas/${idea.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ ...idea, favourite: !Boolean(idea.favourite) }),
-      });
-      const updatedIdea = await res.json();
-
+      // Dummy update - just toggle locally
+      const updatedIdea = { ...idea, favourite: !Boolean(idea.favourite) };
       setIdeas(ideas.map((i) => i.id === idea.id ? updatedIdea : i));
     } catch (e) {
       // Do nothing

@@ -31,24 +31,18 @@ const UserInfoForm = () => {
     const userInfo = { age, gender, location };
 
     try {
-      const response = await fetch(`${API_BASE_URL}/users/${participantId}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(userInfo),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setMessage(data.message);
-        setAge('');
-        setGender('');
-        setLocation('');
-        navigate("/task1/home", { state: { taskType: 'task1' } });
-      } else {
-        setMessage("Failed to submit user info.");
-      }
+      // Dummy response for testing
+      const data = {
+        message: "User info saved successfully (dummy)",
+        participantId: participantId,
+        timestamp: new Date().toISOString()
+      };
+      
+      setMessage(data.message);
+      setAge('');
+      setGender('');
+      setLocation('');
+      navigate("/memes");
     } catch (error) {
       console.error("Error submitting user info:", error);
       setMessage("An error occurred while submitting user info.");

@@ -31,7 +31,7 @@ app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ limit: '5mb', extended: true }));
 require('dotenv').config();
 
-const openai = new OpenAI({ apiKey: OPEN_AI.API_KEY });
+const openai = new OpenAI({ apiKey: process.env.OPENAI_KEY || OPEN_AI });
 
 const logger = winston.createLogger({
   level: 'info',

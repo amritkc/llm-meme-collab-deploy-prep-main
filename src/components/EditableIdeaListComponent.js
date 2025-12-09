@@ -12,16 +12,15 @@ const EditableIdeaListComponent = ({ userId, ideas, setIdeas, disabled, task }) 
   const handleLike = (idea) => {
     const updatedIdea = { ...idea };
     updatedIdea.liked = !updatedIdea.liked;
-    saveIdea(updatedIdea)
-      .then((receivedIdea) => Object.assign(idea, receivedIdea));
+    // Dummy update - just update locally
+    Object.assign(idea, updatedIdea);
+    setIdeas([...ideas]);
   };
 
 
   const handleDelete = (idea) => {
-    fetch(`${API_BASE_URL}/users/${userId}/tasks/${task.index}/ideas/${idea.id}`, {
-      method: 'DELETE',
-    })
-      .then(() => setIdeas(ideas.filter(({ id }) => idea.id !== id)));
+    // Dummy delete - just remove from local state
+    setIdeas(ideas.filter(({ id }) => idea.id !== id));
   };
 
 
@@ -62,18 +61,13 @@ const EditableIdeaListComponent = ({ userId, ideas, setIdeas, disabled, task }) 
 
   const saveIdea = async (idea) => {
     try {
-      const url = idea.id ? `${API_BASE_URL}/users/${userId}/tasks/${task.index}/ideas/${idea.id}` :
-        `${API_BASE_URL}/users/${userId}/tasks/${task.index}/ideas`;
-      return fetch(url, {
-        method: idea.id ? 'PUT' : 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(idea),
-      })
-        .then((res) => res.json());
+      // Dummy save - just return the idea with an ID if it doesn't have one
+      if (!idea.id) {
+        idea.id = 'idea-' + Math.random().toString(36).substr(2, 9);
+      }
+      return idea;
     } catch (err) {
-      console.error("Error saving idea to server:", err);
+      console.error("Error saving idea:", err);
     }
   };
 

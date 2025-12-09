@@ -18,22 +18,23 @@ const ImageEditorPage = ({ ideas, task }) => {
       return;
     }
 
-    const fetchBestIdeas = async () => {
-      try {
-        const res = await fetch(`${API_BASE_URL}/users/${userId}/tasks/${task.index}/ideas?favourites`);
-        if (res.ok) {
-          const ideas = await res.json();
-          setBestIdeas(ideas);
-        } else {
-          console.error('Failed to fetch best ideas');
-        }
-      } catch (err) {
-        console.error('Error fetching best ideas:', err);
+    // Use dummy best ideas for testing
+    const dummyBestIdeas = [
+      {
+        id: 'idea-1',
+        text: 'When you finally understand the meme format',
+        time: new Date().toLocaleString(),
+        liked: true
+      },
+      {
+        id: 'idea-2',
+        text: 'POV: Your caption is actually funny',
+        time: new Date().toLocaleString(),
+        liked: true
       }
-    };
-
-    fetchBestIdeas();
-  }, [userId, task ]);
+    ];
+    setBestIdeas(dummyBestIdeas);
+  }, [task]);
 
   const handleDeselectAll = () => {
     wrappersRef.current.forEach(wrapperRef => {
@@ -47,35 +48,11 @@ const ImageEditorPage = ({ ideas, task }) => {
     const imagesData = wrappersRef.current.map(wrapperRef => wrapperRef.getImageData());
 
     try {
-      await Promise.all(imagesData.map((img, imgIndex) =>
-        fetch(`${API_BASE_URL}/users/${userId}/tasks/${task.index}/images`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ userId, images: [ img ], imgIndex }),
-        })
-          .then((res) => {
-            if (res.ok) {
-              console.log('Image saved successfully', task.index, imgIndex);
-            } else {
-              console.error('Failed to save image', task.index, imgIndex);
-            }
-          }),
-      ));
-
-
-      const updateTask = await fetch(`${API_BASE_URL}/users/${userId}/tasks/${task.index}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ completed: true }),
-      });
-
-      if (!updateTask.ok) {
-        throw new Error('Failed to complete task.');
-      }
+      // Dummy save - just log and navigate
+      console.log('Saving images (dummy mode):', imagesData);
+      
+      // Simulate task completion
+      console.log('Task completed (dummy mode)', task.index);
 
       navigate('/memes', { state: { task: null, ideas: [ ], userId }});
 

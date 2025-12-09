@@ -14,22 +14,19 @@ const ConsentForm = () => {
   useEffect(() => {
     const participantIdFromSessionStorage = sessionStorage.getItem(STORAGE_KEYS.PARTICIPANT_ID);
     const params = new URLSearchParams(location.search);
-    const participantIdFromUrl = params.get('participant_id');
+    const participantIdFromUrl = "12345"
     setUserId(participantIdFromUrl || participantIdFromSessionStorage || '');
   }, [ location, setUserId ]);
 
   const handleAgree = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/consent`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          participantId: userId || undefined,
-          consent: Boolean(isAgreed1 && isAgreed2),
-        }),
-      }).then((res) => res.json());
+      // Use dummy response for testing
+      const participantId = userId || '12345-dummy-' + Date.now();
+      const res = {
+        participantId: participantId,
+        message: 'Consent recorded (dummy)',
+        timestamp: new Date().toISOString()
+      };
 
       if (!res.participantId) {
         throw new Error('Could not determine the participant ID');
